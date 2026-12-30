@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Monthly Reports - Smart Face Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Monthly Attendance Report</h1>
+        <p>{{ report.month_name }} {{ report.year }}{% if report.group_name %} • {{ report.group_name }}{% endif %}</p>
+    </div>
+    <div class="btn-row no-print">
+        <a class="btn btn-success"
+           href="{{ url_for('api_monthly_report_csv', year=report.year, month=report.month, group=report.group_name) }}">
+            Export CSV
+        </a>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">Print / Save PDF</button>
+    </div>
+</div>
+
+<form class="card filter-bar no-print" method="get" action="{{ url_for('reports_page') }}">
+    <div class="form-group">
+        <label for="month">Month</label>
+        <select id="month" name="month">
+            {% set months = [
+                (1, 'January'), (2, 'February'), (3, 'March'), (4, 'April'),
+                (5, 'May'), (6, 'June'), (7, 'July'), (8, 'August'),
+                (9, 'September'), (10, 'October'), (11, 'November'), (12, 'December')
+            ] %}
+            {% for num, label in months %}
+                <option value="{{ num }}" {{ 'selected' if report.month == num else '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="year">Year</label>
+        <select id="year" name="year">
+            {% for y in years %}
+                <option value="{{ y }}" {{ 'selected' if report.year == y else '' }}>{{ y }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="group">Group / Team</label>
+        <select id="group" name="group">
+            <option value="">All Groups</option>
+            {% for g in groups %}
+                <option value="{{ g }}" {{ 'selected' if report.group_name == g else '' }}>{{ g }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Generate Report</button>
+</form>
+
+<div class="grid-4">
+    <div class="card stat-card">
+        <div class="stat-label">Registered People</div>
+        <div class="stat-value">{{ report.total_people }}</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Active Days</div>
+        <div class="stat-value">{{ report.active_days }}</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Total Present Marks</div>
+        <div class="stat-value" style="color: var(--success);">{{ report.total_present_records }}</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-label">Average Attendance</div>
+        <div class="stat-value" style="color: var(--primary);">{{ "%.1f%%"|format(report.avg_attendance) }}</div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+    <h2>Attendance Summary</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Group</th>
+                    <th>Present</th>
+                    <th>Absent</th>
+                    <th>Attendance %</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if report.rows %}
+                    {% for row in report.rows %}
+                    <tr>
+                        <td><strong>{{ row.member_id }}</strong></td>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.group_name }}</td>
+                        <td>{{ row.present_days }}</td>
+                        <td>{{ row.absent_days }}</td>
+                        <td><strong>{{ "%.1f%%"|format(row.percentage) }}</strong></td>
+                        <td>
+                            {% if report.active_days == 0 %}
+                                <span class="badge badge-muted">No Data</span>
+                            {% elif row.percentage >= 75 %}
+                                <span class="badge badge-success">Good</span>
+                            {% elif row.percentage >= 50 %}
+                                <span class="badge badge-warning">Low</span>
+                            {% else %}
+                                <span class="badge badge-danger">Critical</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="empty-state">No records match the selected filter.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Daily Attendance Matrix ({{ report.month_name }} {{ report.year }})</h2>
+    <p class="muted" style="font-size:12px; margin-bottom:12px;">
+        <strong>P</strong> = Present &nbsp;•&nbsp; <strong>A</strong> = Absent (active day) &nbsp;•&nbsp; <strong>-</strong> = No session recorded
+    </p>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    {% for d in range(1, report.days_in_month + 1) %}
+                        <th class="matrix-cell">{{ "%02d"|format(d) }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% if report.rows %}
+                    {% for row in report.rows %}
+                    <tr>
+                        <td><strong>{{ row.member_id }}</strong></td>
+                        <td>{{ row.name }}</td>
+                        {% for d in range(1, report.days_in_month + 1) %}
+                            {% set status = row.days[d] %}
+                            <td class="matrix-cell cell-{{ 'dash' if status == '-' else status }}"
+                                title="{% if d in row.times %}Marked at {{ row.times[d] }}{% endif %}">
+                                {{ status }}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="{{ report.days_in_month + 2 }}" class="empty-state">No records for this month.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

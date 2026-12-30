@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}People - Smart Face Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>People &amp; Face Data</h1>
+        <p>Manage registered people, inspect stored face samples, and retrain the model.</p>
+    </div>
+    <div class="btn-row">
+        <button type="button" id="retrain-btn" class="btn btn-secondary">Retrain Model</button>
+        <a href="{{ url_for('register_page') }}" class="btn btn-primary">+ Register Person</a>
+    </div>
+</div>
+
+{% if model %}
+<div class="alert" style="font-size:13px;">
+    Model status: <span class="badge badge-success">Trained</span>
+    &nbsp;•&nbsp; {{ model.sample_count }} face sample(s) across {{ model.people_count }} person(s)
+    &nbsp;•&nbsp; Last trained: <strong>{{ model.trained_at }}</strong>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Group</th>
+                    <th>Email</th>
+                    <th>Face Samples</th>
+                    <th>Days Attended</th>
+                    <th>Registered</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if people %}
+                    {% for p in people %}
+                    <tr id="person-row-{{ p.id }}">
+                        <td><strong>{{ p.member_id }}</strong></td>
+                        <td>{{ p.name }}</td>
+                        <td>{{ p.group_name }}</td>
+                        <td class="muted">{{ p.email or "-" }}</td>
+                        <td><span class="badge badge-success">{{ p.sample_count }}</span></td>
+                        <td>{{ p.total_attendance }}</td>
+                        <td class="muted">{{ p.created_at }}</td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="deletePerson({{ p.id }}, '{{ p.name|e }}')">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="8" class="empty-state">No people registered yet.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function deletePerson(id, name) {
+    if (!confirm(`Delete ${name} and all their face samples & attendance records?`)) return;
+    try {
+        const res = await fetch(`/api/people/${id}`, { method: "DELETE" });
+        const data = await res.json();
+        if (!res.ok) {
+            showToast(data.error || "Failed to delete person.", "error");
+            return;
+        }
+        document.getElementById(`person-row-${id}`)?.remove();
+        showToast(`Deleted ${name} and updated the model.`, "success");
+    } catch (err) {
+        showToast("Network error while deleting person.", "error");
+    }
+}
+
+document.getElementById("retrain-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("retrain-btn");
+    btn.disabled = true;
+    btn.textContent = "Training...";
+    try {
+        const res = await fetch("/api/model/train", { method: "POST" });
+        const data = await res.json();
+        showToast(data.message || "Model training finished.", data.trained ? "success" : "info");
+        setTimeout(() => location.reload(), 900);
+    } catch (err) {
+        showToast("Failed to retrain model.", "error");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Retrain Model";
+    }
+});
+</script>
+{% endblock %}

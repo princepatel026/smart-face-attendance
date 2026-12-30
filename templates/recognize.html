@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Live Attendance - Smart Face Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Live Face Recognition &amp; Attendance</h1>
+        <p>Automatically recognizes registered people and marks attendance with date and time (once per day).</p>
+    </div>
+</div>
+
+{% if not model %}
+<div class="alert alert-warning">
+    No trained face model found yet. Please <a href="{{ url_for('register_page') }}" style="color:#fff; font-weight:600;">register at least one person</a> before scanning.
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <div class="card">
+        <h2>Scanner</h2>
+        <div class="camera-box">
+            <video id="video" autoplay playsinline style="display:none;"></video>
+            <img id="upload-preview" alt="Uploaded preview" style="display:none;">
+            <canvas id="overlay" class="overlay"></canvas>
+            <div id="camera-placeholder" class="camera-placeholder">
+                Start the live webcam scanner or upload a photo to recognize registered people.
+            </div>
+        </div>
+        <div class="btn-row" style="margin-bottom: 10px;">
+            <button type="button" id="start-scan" class="btn btn-primary">Start Live Scan</button>
+            <button type="button" id="stop-scan" class="btn btn-secondary" disabled>Stop Scan</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+                Test with Photo
+                <input type="file" id="recognize-upload" accept="image/*" style="display:none;">
+            </label>
+        </div>
+        <p id="scan-status" class="muted" style="font-size:13px;">Ready.</p>
+    </div>
+
+    <div class="card">
+        <h2>Today's Marked Attendance</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="today-attendance-body">
+                    {% if today_records %}
+                        {% for r in today_records %}
+                        <tr>
+                            <td><strong>{{ r.member_id }}</strong></td>
+                            <td>{{ r.name }}</td>
+                            <td>{{ r.time }}</td>
+                            <td><span class="badge badge-success">{{ r.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" class="empty-state">No attendance marked today yet.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/recognize.js') }}"></script>
+{% endblock %}
